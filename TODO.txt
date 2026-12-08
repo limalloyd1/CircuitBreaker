@@ -1,0 +1,20 @@
+Set Collisions for the ball based on gamespace - DONE  
+
+Move the rectangle based on user input + add collisions to rectangles
+
+Allow 2 users to play (running on a server or peripheral inputs)
+
+Window = 800 x 600
+
+Gamespace = 600 x 600
+
+Leaves us 200 px to play with -> this should be our void when the ball stops moving and the window closes 
+
+Approaches:
+If ball position enters void the velocity = 0 -> if velocity of ball reaches 0 close window
+if ball position enters void, decay velocity exponentially or some fast way, down to zero (gradual decrease once in dead zone)
+
+Important Notes:
+We have 100 px per side of dead zone - this takes up a fourth of our gamespace
+
+
