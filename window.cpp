@@ -35,6 +35,7 @@ typedef double f64;
 
 void drawRectangle(SDL_Renderer* renderer, f32 positionX, f32 positionY, int width, int height, bool color);
 void drawEllipse(SDL_Renderer* renderer, f32 positionX, f32 positionY);
+void drawTexture(SDL_Renderer* renderer, float x, float y, int w, int h, SDL_Texture* tex);
 
 struct Wall { // refactor for randomized logic
 	int x;
@@ -70,6 +71,7 @@ struct Wall { // refactor for randomized logic
 };
 
 struct Flag {
+	SDL_Rect r = {x, y, 25, 25 };
 	bool captured;
 	int x;
 	int y;
@@ -80,10 +82,15 @@ struct Flag {
 	int yBound_hi;
 	int yBound_lo;
 
+	SDL_Texture *texture;
+	SDL_Surface *imageTexture;
 	Flag() {
 		x = genCoords(true);
 		y = genCoords(false);
 		captured = false;
+		
+		imageTexture = SDL_LoadBMP("include/assets/bug1.bmp");
+		texture = SDL_CreateTextureFromSurface(renderer, imageTexture);
 	}
 
 	void flipState() {
@@ -102,7 +109,7 @@ struct Flag {
 		std::mt19937 gen(rd());
 		// spawn window is uniform so only use one random gen??
 		if (axis) { 
-			std::uniform_int_distribution<> distr(0, 600);
+			std::uniform_int_distribution<> distr(250, 400);
 			int num = distr(gen);
 			int r = num % 5;
 			num -= r;
@@ -110,7 +117,7 @@ struct Flag {
 			return x;
 		}
 		else { 
-			std::uniform_int_distribution<> distr(0, 600);
+			std::uniform_int_distribution<> distr(200, 400);
 			int num = distr(gen);
 			int r = num % 5;
 			num -= r;
@@ -120,7 +127,8 @@ struct Flag {
 	}
 
 	void Draw(SDL_Renderer *renderer) {
-		drawRectangle(renderer, x, y, 25, 25, true);
+		SDL_RenderCopy(renderer, imageTexture, NULL, &r);
+		// drawRectangle(renderer, x, y, 25, 25, true);
 	}
 	
 	int getX() {
@@ -160,7 +168,6 @@ static int genCoord(bool axis);
 
 
 
-
 int main(int argc, char* const argv[]){
 	printf("Starting Main...\n");
 
@@ -191,6 +198,24 @@ int main(int argc, char* const argv[]){
 	SDL_Texture *scoreTex = SDL_CreateTextureFromSurface(renderer, score);
 	extras[2] = scoreTex;
 
+	SDL_Surface *icon = SDL_LoadBMP("include/assets/desu_icon.bmp");	
+	SDL_Texture *icon_text = SDL_CreateTextureFromSurface(renderer, icon);
+	extras.push_back(icon_text);
+
+	SDL_Surface *menu = SDL_LoadBMP("include/assets/menu_screen.bmp");
+	SDL_Texture *menu_text = SDL_CreateTextureFromSurface(renderer, menu);
+	extras.push_back(menu_text);
+
+	SDL_Surface *ui_box = SDL_LoadBMP("include/assets/UI_box.bmp");
+	SDL_Texture *ui_text = SDL_CreateTextureFromSurface(renderer, ui_box);
+	extras.push_back(ui_text);
+
+	SDL_Surface *reticle = SDL_LoadBMP("include/assets/reticle.bmp");
+	SDL_Texture *reticle_text = SDL_CreateTextureFromSurface(renderer, reticle);
+	extras.push_back(reticle_text);
+
+	SDL_Rect menuSq = { 55, 300, 200, 250 };
+
 	//gif loading 
 	IMG_Animation* anim = IMG_LoadAnimation("include/assets/desu_chamber.gif");
 	if (!anim) { std::cerr << "Failed to load GIF: " << IMG_GetError() <<'\n'; return 1; }
@@ -207,6 +232,7 @@ int main(int argc, char* const argv[]){
 	SDL_Rect gifRect = { 65, 100, 185, 185 };
 	IMG_FreeAnimation(anim);
 
+	SDL_Rect borderBox = { -5, 35, 320, 310 };
 	// base UI rect
 	// SDL_Rect ui_rect = { 65, 65, 200, 250 };
 
@@ -224,28 +250,12 @@ int main(int argc, char* const argv[]){
 	bg2.h = winH;
 	
 	float playerX = winW / 2;
-	float playerY = winH / 2;
-
-	// generateFlag(); -> TODO: Make flag struct??
+	float playerY = winH / 2;	
 
 	Flag flag;
 	flag.genCoords(true);
 	flag.genCoords(false);
-	flag.genBounds();
-
-	// float speed = 2.0f;
-	// int random1 = genCoord(true);
-	// int random2 = genCoord(false);	
-
-	printf("Flag coords: %d, %d\n", flag.getX(), flag.getY());
-
-	Wall w(winW / 3, winH / 3);
-
-	int wallX_hi = w.getX_hi();
-	int wallX_lo = w.getX_lo();
-
-	int wallY_hi = w.getY_hi();
-	int wallY_lo = w.getY_lo();
+	flag.genBounds();	
 		
 
 	bool state = true;
@@ -299,9 +309,14 @@ int main(int argc, char* const argv[]){
 		// SDL_RenderCopy(renderer, NULL, NULL, &ui_rect);
 		SDL_RenderCopy(renderer, lvlTex, NULL, NULL);
 
-		drawRectangle(renderer, playerX, playerY, 50, 50, false);	
-		drawRectangle(renderer, 55, 300, 200, 250, false);
+		// player rect made here
+		// drawRectangle(renderer, playerX, playerY, 50, 50, false);	
+		SDL_Rect player = { playerX, playerY, 100, 100 };
+		SDL_RenderCopy(renderer, reticle_text, NULL, &player);
 
+		// white ui box drawn here
+		// drawRectangle(renderer, 55, 300, 200, 250, false);
+		SDL_RenderCopy(renderer, menu_text, NULL, &menuSq);
 		int wallX = genCoord(true);
 		int wallY = genCoord(false);
 			
@@ -314,7 +329,8 @@ int main(int argc, char* const argv[]){
 			frame = (frame + 1) % textures.size();
 			lastFrameTime = now;
 		}
-		SDL_RenderCopy(renderer, textures[frame], nullptr, &gifRect);	
+		SDL_RenderCopy(renderer, textures[frame], nullptr, &gifRect);
+		SDL_RenderCopy(renderer, ui_text, NULL,&borderBox);
 			
 		// gen flag in random position 	
 		// drawRectangle(renderer, random1, random2, 25, 25, true);		
@@ -341,9 +357,9 @@ int main(int argc, char* const argv[]){
 			SDL_RenderCopy(renderer, scoreTex, NULL, NULL); // let it hang for a bit
 			fc++;
 			if (fc > 10) scoreState = false;
-		}
+		}	
 
-		
+		drawTexture(renderer, 75, 20, 160, 160, icon_text);
 		SDL_RenderPresent(renderer);
 		// render present starts here -> add image here
 		// bg.Render(renderer);
@@ -395,14 +411,14 @@ void drawRectangle(SDL_Renderer* renderer, f32 positionX, f32 positionY, int wid
 	SDL_RenderFillRect(renderer, &fillRect);
 }
 
-void drawTexture(SDL_Renderer* renderer, float x, float y, int w, int h, std::string path) {
+
+
+
+void drawTexture(SDL_Renderer* renderer, float x, float y, int w, int h, SDL_Texture* tex) {
+	// TODO: Fix image creation so textures arent created every iteration -> helper method for loading textures?
 	SDL_Rect shape = {x, y, w, h};
-
-	SDL_Surface *image = SDL_LoadBMP(path.c_str());
-	if (!image) printf("[!] The Asset could not be found");
-
-	SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, image);
-	SDL_RenderCopy(renderer, texture, NULL, &shape);
+	
+	SDL_RenderCopy(renderer, tex, NULL, &shape);
 }
 
 static int genCoord(bool axis) {	
