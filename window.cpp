@@ -70,11 +70,14 @@ struct Wall { // refactor for randomized logic
 
 };
 
-struct Flag {
-	SDL_Rect r = {x, y, 25, 25 };
+struct Flag {	
+	SDL_Rect r;
 	bool captured;
 	int x;
 	int y;
+
+	int vx = 1;
+	int vy = 1;
 
 	int xBound_hi;
 	int xBound_lo;
@@ -83,22 +86,23 @@ struct Flag {
 	int yBound_lo;
 
 	SDL_Texture *texture;
-	SDL_Surface *imageTexture;
-	Flag() {
+	SDL_Surface *imageAsset;
+
+	Flag(SDL_Renderer *renderer) {
 		x = genCoords(true);
 		y = genCoords(false);
+		genBounds();
 		captured = false;
 		
-		imageTexture = SDL_LoadBMP("include/assets/bug1.bmp");
-		texture = SDL_CreateTextureFromSurface(renderer, imageTexture);
+		imageAsset = SDL_LoadBMP("include/assets/bug1.bmp");
+		texture = SDL_CreateTextureFromSurface(renderer, imageAsset);
 	}
 
 	void flipState() {
 		captured = !captured;
 		if (captured) {
 			x = genCoords(true);
-			y = genCoords(false);
-			genBounds();
+			y = genCoords(false);	
 		} else {
 			printf("[*] This flag has not been captured\n"); // keep this as a safety net for frame stutters
 		}
@@ -109,26 +113,44 @@ struct Flag {
 		std::mt19937 gen(rd());
 		// spawn window is uniform so only use one random gen??
 		if (axis) { 
-			std::uniform_int_distribution<> distr(250, 400);
+			std::uniform_int_distribution<> distr(277, 781 - 45);
 			int num = distr(gen);
-			int r = num % 5;
-			num -= r;
 			x = num;
 			return x;
 		}
 		else { 
-			std::uniform_int_distribution<> distr(200, 400);
+			std::uniform_int_distribution<> distr(40, 564 - 45);
 			int num = distr(gen);
-			int r = num % 5;
-			num -= r;
 			y = num;
 			return y;
 		}
 	}
 
+	void Walk() { // TODO: Prevent flags from flying off screen
+		x += vx;
+		y += vy;
+
+		if (x <= 277)        { x = 277;        vx = abs(vx); }
+		if (x >= 781 - 45) { x = 781 - 45; vx = -abs(vx); }
+		if (y <= 40)        { y = 40;        vy = abs(vy); }
+		if (y >= 564 - 45) { y = 564 - 45; vy = -abs(vy); }
+	}
+
 	void Draw(SDL_Renderer *renderer) {
-		SDL_RenderCopy(renderer, imageTexture, NULL, &r);
+		SDL_Rect r = {x, y, 45, 45};
+		genBounds();
+		SDL_RenderCopy(renderer, texture, NULL, &r);
+		Walk();	
+		
 		// drawRectangle(renderer, x, y, 25, 25, true);
+	}
+
+	SDL_Texture* getTexture() {
+		return texture;
+	}
+
+	SDL_Rect* getBox() {
+		return &r;
 	}
 	
 	int getX() {
@@ -140,11 +162,22 @@ struct Flag {
 	}
 
 	void genBounds() {
-		xBound_lo = x - 20;
-		xBound_hi = x + 20;
+		int centerX = x + 45 / 2;
+		int centerY = y + 45 / 2;
 
-		yBound_lo = y - 20;
-		yBound_hi = y + 20;
+		xBound_lo = centerX - 20;
+		xBound_hi = centerX + 20;
+
+		yBound_lo = centerY - 20;
+		yBound_hi = centerY + 20;
+	}
+
+	bool checkXBounds() {
+		return x >= 277 && x <= 564;
+	}
+
+	bool checkYBounds() {
+		return y >= 40 && y <= 564;
 	}
 
 	int getXBounds(bool state) {
@@ -252,11 +285,20 @@ int main(int argc, char* const argv[]){
 	float playerX = winW / 2;
 	float playerY = winH / 2;	
 
-	Flag flag;
+	// example flag gen
+	Flag flag(renderer);
 	flag.genCoords(true);
 	flag.genCoords(false);
 	flag.genBounds();	
 		
+	// generate multiple flags and store texures for disposal later;
+	// std::vector<Flag> flags(11);
+	// for (int i = 0; i < 12; i++) {
+		// flags[i] = Flag i;
+		// i.genCoords(true);
+		// i.genCoords(false);
+		// i.genBounds();
+	// }
 
 	bool state = true;
 	int fc = 0;
@@ -333,10 +375,17 @@ int main(int argc, char* const argv[]){
 		SDL_RenderCopy(renderer, ui_text, NULL,&borderBox);
 			
 		// gen flag in random position 	
-		// drawRectangle(renderer, random1, random2, 25, 25, true);		
+		// drawRectangle(renderer, random1, random2, 25, 25, true);	
+		// New draw function doesnt work??
 		flag.Draw(renderer);
-		if (playerX <= flag.getXBounds(true) && playerX >= flag.getXBounds(false)) {
-			if (playerY <= flag.getYBounds(true) && playerY >= flag.getYBounds(false)){
+		
+		int aimX = player.x + player.w / 2;
+		int aimY = player.y + player.h / 2; 
+		// rework collision logic -> Basic SDL2 example here
+		// SDL_bool hasCollision = SDL_HasIntersection(&player, flag.getBox());
+			
+		if (aimX <= flag.getXBounds(true) && aimX >= flag.getXBounds(false)) {
+			if (aimY <= flag.getYBounds(true) && aimY >= flag.getYBounds(false)){
 				// you win!
 				printf("You scored!\n");
 				// gen new flag coordinates
