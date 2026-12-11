@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <SDL2/SDL.h>
+#include <SDL_mixer.h>
 #include <SDL2/SDL_image.h>
 #include <SDL2/SDL2_gfxPrimitives.h>
 #include <random>
@@ -211,11 +212,24 @@ int main(int argc, char* const argv[]){
 	int winW = 800;
 	int winH = 600;
 
-	SDL_Init(SDL_INIT_EVERYTHING);
+	// SDL_Init(SDL_INIT_EVERYTHING);
 	if (SDL_Init(SDL_INIT_VIDEO) != 0){
 		printf("An error occured when opening window\n");
 		return 1;
 	}
+	if (SDL_Init(SDL_INIT_AUDIO) != 0) {
+		printf("An error occured when starting up the audio\n");
+		return 1;
+	}
+	
+	Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048);
+	Mix_Music* music{Mix_LoadMUS("include/assets/groundwater.mp3")};
+	if (!music) {
+		printf("An error occured when loading the music asset");
+		return 1;
+	}
+
+	Mix_PlayMusic(music, -1);
 	std::vector<SDL_Texture*> extras(3);
 	// window created here -> img assets loaded here 
 	SDL_Window *window = SDL_CreateWindow("Window", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, winW, winH, 0);
@@ -251,6 +265,10 @@ int main(int argc, char* const argv[]){
 	SDL_Texture *reticle_text = SDL_CreateTextureFromSurface(renderer, reticle);
 	extras.push_back(reticle_text);
 
+	SDL_Surface *logo = SDL_LoadBMP("include/assets/CBlogo.bmp");
+	SDL_Texture *logo_text = SDL_CreateTextureFromSurface(renderer, logo);
+	extras.push_back(logo_text);
+
 	SDL_Rect menuSq = { 55, 300, 200, 250 };
 
 	//gif loading 
@@ -270,6 +288,7 @@ int main(int argc, char* const argv[]){
 	IMG_FreeAnimation(anim);
 
 	SDL_Rect borderBox = { -5, 35, 320, 310 };
+	SDL_Rect logoBox = { 100, 230, 105, 100 };
 	// base UI rect
 	// SDL_Rect ui_rect = { 65, 65, 200, 250 };
 
@@ -325,27 +344,26 @@ int main(int argc, char* const argv[]){
 	
 			if (event.key.keysym.sym ==  SDLK_ESCAPE){
 					state = false;
-			}	
-
-			const Uint8* keys = SDL_GetKeyboardState(NULL);
-			// TODO: fix stutters -> multiple inputs at once -> set event handling as its own seperate loop 
-			if (keys[SDL_SCANCODE_W]) {
-				playerY -= 5.0f;
-			}	
-			if (keys[SDL_SCANCODE_S]) {
-				playerY += 5.0f;
-			}
-			if (keys[SDL_SCANCODE_A]) {
-				playerX -= 5.0f;
-			}
-			if (keys[SDL_SCANCODE_D]) {
-				playerX += 5.0f;
-			}	
+			}		
 			// spacebar as attack??
 			// how to monitor collisions in the space -> walls as struct??
 
 		}
 		
+		const Uint8* keys = SDL_GetKeyboardState(NULL);
+			// TODO: fix stutters -> multiple inputs at once -> set event handling as its own seperate loop 
+		if (keys[SDL_SCANCODE_W]) {
+			playerY -= 5.0f;
+		}	
+		if (keys[SDL_SCANCODE_S]) {
+			playerY += 5.0f;
+		}
+		if (keys[SDL_SCANCODE_A]) {
+			playerX -= 5.0f;
+		}
+		if (keys[SDL_SCANCODE_D]) {
+			playerX += 5.0f;
+		}
 		// set bg -> bg img loaded here
 		
 		bg.x += 2;
@@ -368,6 +386,7 @@ int main(int argc, char* const argv[]){
 		// white ui box drawn here
 		// drawRectangle(renderer, 55, 300, 200, 250, false);
 		SDL_RenderCopy(renderer, menu_text, NULL, &menuSq);
+		
 		int wallX = genCoord(true);
 		int wallY = genCoord(false);
 			
@@ -382,7 +401,7 @@ int main(int argc, char* const argv[]){
 		}
 		SDL_RenderCopy(renderer, textures[frame], nullptr, &gifRect);
 		SDL_RenderCopy(renderer, ui_text, NULL,&borderBox);
-			
+		SDL_RenderCopy(renderer, logo_text, NULL, &logoBox);	
 		// gen flag in random position 	
 		// drawRectangle(renderer, random1, random2, 25, 25, true);	
 		// New draw function doesnt work??
@@ -414,10 +433,7 @@ int main(int argc, char* const argv[]){
 					}
 				}	
 			}
-		}
-			
-				
-			
+		}	
 
 		if (scoreState) {
 			SDL_RenderCopy(renderer, scoreTex, NULL, NULL); // let it hang for a bit
@@ -445,6 +461,8 @@ int main(int argc, char* const argv[]){
 	for (Flag f : flags) {
 		f.cleanup();
 	}
+	Mix_FreeMusic(music);
+	Mix_CloseAudio();
 	SDL_DestroyRenderer(renderer);
 	SDL_DestroyWindow(window);
 	IMG_Quit();

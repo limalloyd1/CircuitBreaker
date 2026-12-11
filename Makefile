@@ -1,7 +1,7 @@
 CXX = g++ 
 
-CXXFLAGS := $(shell sdl2-config --cflags) $(shell pkg-config --cflags SDL2_image) -Iinclude -Wall -Wextra -ggdb3 --std=c++17
-LDFLAGS := $(shell sdl2-config --libs) $(shell pkg-config --libs SDL2_image) -lSDL2_gfx -lSDL2 -lGL -lGLU -ldl -lm
+CXXFLAGS := $(shell sdl2-config --cflags) $(shell pkg-config --cflags SDL2_image SDL2_mixer) -Iinclude -Wall -Wextra -ggdb3 --std=c++17
+LDFLAGS := $(shell sdl2-config --libs) $(shell pkg-config --libs SDL2_image SDL2_mixer) -lSDL2_gfx -lSDL2 -lGL -lGLU -ldl -lm
 
 SRCS := window.cpp
 
