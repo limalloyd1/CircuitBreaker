@@ -126,13 +126,13 @@ struct Flag {
 		}
 	}
 
-	void Walk() { // TODO: Prevent flags from flying off screen
+	void Walk() { 
 		x += vx;
 		y += vy;
 
-		if (x <= 277)        { x = 277;        vx = abs(vx); }
+		if (x <= 277)        { x = 277; vx = abs(vx); }
 		if (x >= 781 - 45) { x = 781 - 45; vx = -abs(vx); }
-		if (y <= 40)        { y = 40;        vy = abs(vy); }
+		if (y <= 40)        { y = 40; vy = abs(vy); }
 		if (y >= 564 - 45) { y = 564 - 45; vy = -abs(vy); }
 	}
 
@@ -194,6 +194,10 @@ struct Flag {
 		} else  {
 			return yBound_lo;
 		}
+	}
+
+	void cleanup() {
+		SDL_DestroyTexture(texture);
 	}
 };
 
@@ -289,16 +293,21 @@ int main(int argc, char* const argv[]){
 	Flag flag(renderer);
 	flag.genCoords(true);
 	flag.genCoords(false);
-	flag.genBounds();	
+	flag.genBounds();
+
 		
-	// generate multiple flags and store texures for disposal later;
-	// std::vector<Flag> flags(11);
-	// for (int i = 0; i < 12; i++) {
-		// flags[i] = Flag i;
-		// i.genCoords(true);
-		// i.genCoords(false);
-		// i.genBounds();
-	// }
+	// TODO: generate multiple flags and store texures for disposal later
+	std::vector<Flag> flags;
+	for (int i = 0; i <= 5; i++) {
+		Flag f(renderer);
+		flags.push_back(f);	
+	}
+
+	for (Flag flag : flags) {
+		flag.genCoords(true);
+		flag.genCoords(false);
+		flag.genBounds();
+	}
 
 	bool state = true;
 	int fc = 0;
@@ -377,31 +386,39 @@ int main(int argc, char* const argv[]){
 		// gen flag in random position 	
 		// drawRectangle(renderer, random1, random2, 25, 25, true);	
 		// New draw function doesnt work??
-		flag.Draw(renderer);
+		for (Flag& flag : flags) {
+			flag.Draw(renderer);
+		}
+		
+		// flag2.Draw(renderer);
 		
 		int aimX = player.x + player.w / 2;
 		int aimY = player.y + player.h / 2; 
 		// rework collision logic -> Basic SDL2 example here
 		// SDL_bool hasCollision = SDL_HasIntersection(&player, flag.getBox());
-			
-		if (aimX <= flag.getXBounds(true) && aimX >= flag.getXBounds(false)) {
-			if (aimY <= flag.getYBounds(true) && aimY >= flag.getYBounds(false)){
-				// you win!
-				printf("You scored!\n");
-				// gen new flag coordinates
-				scoreState = true;
-				count++;
-				flag.flipState();
+		for (Flag& flag : flags) {
+			if (aimX <= flag.getXBounds(true) && aimX >= flag.getXBounds(false)) {
+				if (aimY <= flag.getYBounds(true) && aimY >= flag.getYBounds(false)){
+					// you win!
+					printf("You scored!\n");
+					// gen new flag coordinates
+					scoreState = true;
+					count++;
+					flag.flipState();
 					
-				printf("[!] Score: %d\n", count);
-				if (count >= 5) { 
-					printf("You won!\n");
-					state = false; 
-				}
-			}	
-		}	
+					printf("[!] Score: %d\n", count);
+					if (count >= 5) { 
+						printf("You won!\n");
+						flag.flipState();
+						// state = false; 
+					}
+				}	
+			}
+		}
+			
 				
 			
+
 		if (scoreState) {
 			SDL_RenderCopy(renderer, scoreTex, NULL, NULL); // let it hang for a bit
 			fc++;
@@ -423,6 +440,10 @@ int main(int argc, char* const argv[]){
 
 	for (SDL_Texture* t : extras) {
 		SDL_DestroyTexture(t);
+	}
+
+	for (Flag f : flags) {
+		f.cleanup();
 	}
 	SDL_DestroyRenderer(renderer);
 	SDL_DestroyWindow(window);
